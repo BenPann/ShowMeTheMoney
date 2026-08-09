@@ -1473,6 +1473,16 @@ nav.bottom-tabs {
     </div>
 
     <div class="settings-row">
+      <p class="settings-row-label">本地備份</p>
+      <input type="file" id="localRestoreInput" accept="application/json,.json" class="visually-hidden">
+      <div class="gist-btn-row">
+        <button class="gist-btn secondary" id="localBackupBtn">備份到本機</button>
+        <button class="gist-btn secondary" id="localRestoreBtn">從本機檔案還原</button>
+      </div>
+      <p class="gist-hint" style="margin-top:8px">備份會下載一個 JSON 檔案存到你手機的「檔案」App,還原時選擇該檔案即可套用(<strong>會覆蓋目前這支手機上的資料</strong>,請先確認選對檔案)</p>
+    </div>
+
+    <div class="settings-row">
       <p class="settings-row-label">雲端同步(GitHub Gist)</p>
       <div id="gistSyncContainer"></div>
     </div>
@@ -4350,6 +4360,63 @@ async function performManualUpdate(latestSha) {
     showToast("更新失敗:" + err.message);
   }
 }
+
+/*
+  ===== 本地備份 / 還原 =====
+  跟 GitHub Gist 雲端同步是分開、互補的兩條路:這個功能完全不用連網、不用 Token,
+  單純把資料匯出成一個 JSON 檔案下載到手機裡,或是反過來讀一個檔案回來覆蓋本機資料。
+  重用跟 Gist 同步同一套 buildExportData() / applyImportData(),資料格式完全相容,
+  也就是說:本地備份出來的檔案,理論上也可以拿去手動貼進 Gist 用,兩邊是同一種格式。
+*/
+function downloadLocalBackup() {
+  const data = buildExportData();
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  const dateStr = toLocalDateString(new Date());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `ledger-backup-${currentEmail}-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  showToast("已備份到本機,請確認手機的「檔案」App 或下載記錄");
+}
+
+function handleLocalRestoreFile(file) {
+  const reader = new FileReader();
+  reader.onerror = () => showToast("讀取檔案失敗");
+  reader.onload = (e) => {
+    let data;
+    try {
+      data = JSON.parse(e.target.result);
+    } catch (err) {
+      showToast("這不是有效的 JSON 檔案,無法還原");
+      return;
+    }
+    if (!data || !Array.isArray(data.records) || !Array.isArray(data.categories)) {
+      showToast("檔案格式不正確,無法還原(缺少分類或記帳紀錄欄位)");
+      return;
+    }
+    if (!confirm(`這會用「${file.name}」的內容,覆蓋目前這支手機上的記帳資料,確定要繼續嗎?`)) return;
+    applyImportData(data);
+    showToast("已從本機檔案還原資料");
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById("localBackupBtn").addEventListener("click", downloadLocalBackup);
+document.getElementById("localRestoreBtn").addEventListener("click", () => {
+  document.getElementById("localRestoreInput").click();
+});
+document.getElementById("localRestoreInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) handleLocalRestoreFile(file);
+  e.target.value = ""; // 清空,下次選同一個檔案也能觸發 change
+});
 </script>
 
 </body>
