@@ -401,6 +401,97 @@ nav.bottom-tabs {
 }
 .quick-amount-btn:active { background: var(--bg-card-hover); }
 
+.keypad-area {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 8px;
+}
+.quick-note-zone {
+  position: relative;
+  min-width: 0;
+  background: var(--bg-card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.quick-note-inputrow {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+}
+.quick-note-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  background: var(--bg-app);
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-main);
+  padding: 0 8px;
+  font-size: 16px;
+  font-family: inherit;
+  margin: 0;
+}
+.quick-note-more-btn {
+  flex: none;
+  width: 32px;
+  height: 38px;
+  background: var(--bg-app);
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0;
+  margin: 0;
+}
+.quick-note-more-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.quick-note-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding: 4px 10px;
+}
+.quick-note-scroll {
+  position: absolute;
+  top: 50px; left: 0; right: 0; bottom: 0;
+  background: var(--bg-card);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quick-note-title {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding: 2px 4px 0;
+  flex: none;
+}
+.quick-note-empty {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  padding: 4px;
+}
+.quick-note-chip {
+  flex: none;
+  width: 100%;
+  background: var(--bg-app);
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-size: 0.85rem;
+  padding: 8px 8px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-note-chip.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.quick-note-chip.more { color: var(--text-muted); text-align: center; font-weight: 700; }
 .keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -657,7 +748,7 @@ nav.bottom-tabs {
 .record-note {
   /* 用 text-muted 變數而不是寫死顏色,深色/淺色模式都會自動對比足夠 */
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: inherit; /* 與分類文字同字級 */
   margin-left: 4px;
 }
 .record-delete-btn {
@@ -1558,7 +1649,8 @@ nav.bottom-tabs {
     <!-- 快捷金額:點下去直接送出,不用再按確認 -->
     <div class="quick-amounts" id="quickAmounts"></div>
 
-    <!-- 自訂數字鍵盤 -->
+    <!-- 左:自訂數字鍵盤 / 右:快速備註區(選填,之後也能在明細頁補填) -->
+    <div class="keypad-area">
     <div class="keypad" id="keypad">
       <button class="keypad-btn" data-key="1">1</button>
       <button class="keypad-btn" data-key="2">2</button>
@@ -1572,6 +1664,15 @@ nav.bottom-tabs {
       <button class="keypad-btn" data-key="back">⌫</button>
       <button class="keypad-btn" data-key="0">0</button>
       <button class="keypad-btn confirm" data-key="confirm" id="confirmBtn" disabled>完成</button>
+    </div>
+    <div class="quick-note-zone">
+      <div class="quick-note-inputrow">
+        <input type="text" id="quickNoteInput" class="quick-note-input" placeholder="備註(選填)" maxlength="40" autocomplete="off" enterkeyhint="done">
+        <button type="button" class="quick-note-more-btn" id="quickNoteMoreBtn" aria-label="選歷史備註">&#8942;</button>
+      </div>
+      <div class="quick-note-hint" id="quickNoteHint">可直接輸入,或按 &#8942; 選歷史備註</div>
+      <div class="quick-note-scroll" id="quickNoteList" style="display:none"></div>
+    </div>
     </div>
   </div>
 </div>
@@ -1866,7 +1967,7 @@ function toLocalDateString(date) {
   return `${y}-${m}-${d}`;
 }
 
-function addRecord(amount, categoryId, customDate, entryType) {
+function addRecord(amount, categoryId, customDate, entryType, note) {
   const now = new Date();
   let effectiveDate = now;
   if (customDate) {
@@ -1882,7 +1983,7 @@ function addRecord(amount, categoryId, customDate, entryType) {
     amount: amount,
     categoryId: categoryId,
     type: entryType === "income" ? "income" : "expense", // 預設支出,舊資料沒有這個欄位時一律視為支出
-    note: ""
+    note: (note || "").trim()
   };
   saveRecord(record);
   return record;
@@ -1957,6 +2058,7 @@ function openAmountModal(categoryId) {
   inputBuffer = "";
   selectedRecordDate = null; // 每次重新點開分類,預設都回到「今天」,避免不小心延用上一筆的補記日期
   currentEntryType = "expense"; // 每次重新點開分類,預設都回到「支出」
+  resetQuickNoteUI();
   amountSheetCat.textContent = currentCategory.name;
   updateAmountDisplay();
   updateDateChipLabel();
@@ -1971,7 +2073,88 @@ function closeAmountModal() {
   inputBuffer = "";
   selectedRecordDate = null;
   currentEntryType = "expense";
+  pendingQuickNote = "";
 }
+
+/* ===== 快速備註區(金額視窗右側,選填)===== */
+let pendingQuickNote = "";
+let showingAllQuickNotes = false;
+let quickNoteListCache = [];
+
+// 同分類用過的備註排前面,其餘歷史備註接在後面
+function computeQuickNotes(categoryId) {
+  const sorted = [...loadRecords()].sort((a, b) => b.ts - a.ts);
+  const seen = new Set();
+  const same = [], other = [];
+  sorted.forEach(r => {
+    const n = (r.note || "").trim();
+    if (!n || seen.has(n)) return;
+    seen.add(n);
+    (r.categoryId === categoryId ? same : other).push(n);
+  });
+  return same.concat(other);
+}
+
+function setQuickNoteListOpen(open) {
+  document.getElementById("quickNoteList").style.display = open ? "flex" : "none";
+  document.getElementById("quickNoteHint").style.display = open ? "none" : "block";
+  document.getElementById("quickNoteMoreBtn").classList.toggle("active", open);
+}
+
+function renderQuickNotes() {
+  const el = document.getElementById("quickNoteList");
+  const all = currentCategory ? computeQuickNotes(currentCategory.id) : [];
+  const list = showingAllQuickNotes ? all : all.slice(0, 15);
+  quickNoteListCache = list;
+  let html = "";
+  if (all.length === 0) {
+    html = `<div class="quick-note-empty">尚無歷史備註</div>`;
+  } else {
+    html = list.map((n, i) =>
+      `<button type="button" class="quick-note-chip${n === pendingQuickNote ? " selected" : ""}" data-index="${i}">${escapeHtml(n)}</button>`
+    ).join("");
+    if (!showingAllQuickNotes && all.length > 15) {
+      html += `<button type="button" class="quick-note-chip more" data-more="1">…</button>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+// 開啟視窗時重置備註區:清空輸入框、收起歷史清單
+function resetQuickNoteUI() {
+  pendingQuickNote = "";
+  showingAllQuickNotes = false;
+  document.getElementById("quickNoteInput").value = "";
+  setQuickNoteListOpen(false);
+  renderQuickNotes();
+}
+
+document.getElementById("quickNoteInput").addEventListener("input", (e) => {
+  pendingQuickNote = e.target.value;
+});
+document.getElementById("quickNoteInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") e.target.blur();
+});
+document.getElementById("quickNoteMoreBtn").addEventListener("click", () => {
+  const list = document.getElementById("quickNoteList");
+  const willOpen = list.style.display === "none";
+  if (willOpen) renderQuickNotes();
+  setQuickNoteListOpen(willOpen);
+});
+
+document.getElementById("quickNoteList").addEventListener("click", (e) => {
+  const chip = e.target.closest(".quick-note-chip");
+  if (!chip) return;
+  if (chip.dataset.more) {
+    showingAllQuickNotes = true;
+    renderQuickNotes();
+    return;
+  }
+  const n = quickNoteListCache[parseInt(chip.dataset.index, 10)];
+  pendingQuickNote = n;
+  document.getElementById("quickNoteInput").value = n;
+  setQuickNoteListOpen(false);
+});
 
 function updateAmountDisplay() {
   if (inputBuffer === "") {
@@ -2005,7 +2188,7 @@ function incrementAmount(amount) {
 
 function submitRecord(amount) {
   if (!currentCategory) return;
-  addRecord(amount, currentCategory.id, selectedRecordDate, currentEntryType);
+  addRecord(amount, currentCategory.id, selectedRecordDate, currentEntryType, pendingQuickNote);
   const dateNote = selectedRecordDate ? `(${document.getElementById("dateChipBtn").textContent})` : "";
   const typeLabel = currentEntryType === "income" ? "收入" : "支出";
   showToast(`已記錄${typeLabel} ${currentCategory.name} $${amount}${dateNote}`);
