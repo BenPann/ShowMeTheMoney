@@ -401,96 +401,72 @@ nav.bottom-tabs {
 }
 .quick-amount-btn:active { background: var(--bg-card-hover); }
 
-.keypad-area {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 8px;
-}
-.quick-note-zone {
+.quick-note-row {
   position: relative;
-  min-width: 0;
-  background: var(--bg-card);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.quick-note-inputrow {
   display: flex;
-  gap: 4px;
-  padding: 6px;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 .quick-note-input {
   flex: 1;
   min-width: 0;
-  height: 38px;
-  background: var(--bg-app);
+  height: 42px;
+  background: var(--bg-card);
   border: 0.5px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--text-main);
-  padding: 0 8px;
+  padding: 0 1rem;
   font-size: 16px;
   font-family: inherit;
   margin: 0;
 }
 .quick-note-more-btn {
   flex: none;
-  width: 32px;
-  height: 38px;
-  background: var(--bg-app);
+  width: 42px;
+  height: 42px;
+  background: var(--bg-card);
   border: 0.5px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--text-main);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   line-height: 1;
   padding: 0;
   margin: 0;
 }
 .quick-note-more-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.quick-note-hint {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  padding: 4px 10px;
-}
+/* 歷史備註彈出清單:浮在備註列下方 */
 .quick-note-scroll {
   position: absolute;
-  top: 50px; left: 0; right: 0; bottom: 0;
-  background: var(--bg-card);
+  top: calc(100% + 4px);
+  left: 0; right: 0;
+  max-height: 220px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  background: var(--bg-app);
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.45);
   padding: 6px;
-  display: flex;
+  z-index: 20;
   flex-direction: column;
   gap: 6px;
 }
-.quick-note-title {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  padding: 2px 4px 0;
-  flex: none;
-}
-.quick-note-empty {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  padding: 4px;
-}
+.quick-note-empty { font-size: 0.85rem; color: var(--text-muted); padding: 8px; }
 .quick-note-chip {
   flex: none;
   width: 100%;
-  background: var(--bg-app);
+  background: var(--bg-card);
   border: 0.5px solid var(--border-subtle);
   border-radius: 8px;
   color: var(--text-main);
-  font-size: 0.85rem;
-  padding: 8px 8px;
+  font-size: 0.95rem;
+  padding: 10px 12px;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.quick-note-chip.selected {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
+.quick-note-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
 .quick-note-chip.more { color: var(--text-muted); text-align: center; font-weight: 700; }
 .keypad {
   display: grid;
@@ -1646,11 +1622,17 @@ nav.bottom-tabs {
 
     <div class="amount-display placeholder" id="amountDisplay">輸入金額</div>
 
+    <!-- 快速備註列(選填):可直接打字,或按右方 ⋮ 彈出歷史備註清單 -->
+    <div class="quick-note-row">
+      <input type="text" id="quickNoteInput" class="quick-note-input" placeholder="備註(選填)" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <button type="button" class="quick-note-more-btn" id="quickNoteMoreBtn" aria-label="選歷史備註">&#8942;</button>
+      <div class="quick-note-scroll" id="quickNoteList" style="display:none"></div>
+    </div>
+
     <!-- 快捷金額:點下去直接送出,不用再按確認 -->
     <div class="quick-amounts" id="quickAmounts"></div>
 
-    <!-- 左:自訂數字鍵盤 / 右:快速備註區(選填,之後也能在明細頁補填) -->
-    <div class="keypad-area">
+    <!-- 自訂數字鍵盤 -->
     <div class="keypad" id="keypad">
       <button class="keypad-btn" data-key="1">1</button>
       <button class="keypad-btn" data-key="2">2</button>
@@ -1664,15 +1646,6 @@ nav.bottom-tabs {
       <button class="keypad-btn" data-key="back">⌫</button>
       <button class="keypad-btn" data-key="0">0</button>
       <button class="keypad-btn confirm" data-key="confirm" id="confirmBtn" disabled>完成</button>
-    </div>
-    <div class="quick-note-zone">
-      <div class="quick-note-inputrow">
-        <input type="text" id="quickNoteInput" class="quick-note-input" placeholder="備註(選填)" maxlength="40" autocomplete="off" enterkeyhint="done">
-        <button type="button" class="quick-note-more-btn" id="quickNoteMoreBtn" aria-label="選歷史備註">&#8942;</button>
-      </div>
-      <div class="quick-note-hint" id="quickNoteHint">可直接輸入,或按 &#8942; 選歷史備註</div>
-      <div class="quick-note-scroll" id="quickNoteList" style="display:none"></div>
-    </div>
     </div>
   </div>
 </div>
@@ -2097,7 +2070,6 @@ function computeQuickNotes(categoryId) {
 
 function setQuickNoteListOpen(open) {
   document.getElementById("quickNoteList").style.display = open ? "flex" : "none";
-  document.getElementById("quickNoteHint").style.display = open ? "none" : "block";
   document.getElementById("quickNoteMoreBtn").classList.toggle("active", open);
 }
 
